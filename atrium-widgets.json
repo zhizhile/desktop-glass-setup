@@ -1,0 +1,28 @@
+{
+    "widgets":  [
+                    {
+                        "kind":  "clock",
+                        "size":  "small",
+                        "col":  0,
+                        "row":  0
+                    },
+                    {
+                        "kind":  "battery",
+                        "size":  "small",
+                        "col":  1,
+                        "row":  0
+                    },
+                    {
+                        "kind":  "calendar",
+                        "size":  "medium",
+                        "col":  0,
+                        "row":  1
+                    },
+                    {
+                        "kind":  "weather",
+                        "size":  "medium",
+                        "col":  0,
+                        "row":  2
+                    }
+                ]
+}
