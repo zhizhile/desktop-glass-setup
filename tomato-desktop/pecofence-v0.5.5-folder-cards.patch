@@ -1,0 +1,137 @@
+--- a/crates/render/src/fence_chrome.rs
++++ b/crates/render/src/fence_chrome.rs
+@@ -186,6 +186,8 @@
+ /// One icon cell to draw, in content-local DIPs (already scrolled).
+ #[derive(Clone, Copy)]
+ pub struct ItemCell<'a> {
++    /// Render a live folder as a coloured card; interaction still uses the original cell.
++    pub folder_card: bool,
+     pub x: f32,
+     pub y: f32,
+     pub w: f32,
+@@ -7121,6 +7123,29 @@
+         // A cell that reaches into the scrollbar's strip: its plate ends before the thumb (the
+         // name does too: a fence that scrolls fits none wider than `ICON_LABEL_SIDE_INSET`).
+         rect.right = rect.right.min(content.plates_right).max(rect.left);
++        if cell.folder_card {
++            let palette = [
++                (0.96, 0.47, 0.34), (0.49, 0.73, 0.47),
++                (0.92, 0.78, 0.37), (0.89, 0.58, 0.39),
++                (0.49, 0.72, 0.76), (0.78, 0.62, 0.73),
++                (0.91, 0.70, 0.65), (0.76, 0.83, 0.61),
++            ];
++            let hash = cell.label.bytes().fold(0usize, |a, b| a.wrapping_mul(31).wrapping_add(b as usize));
++            let (r, g, b) = palette[hash % palette.len()];
++            let fill = session.create_solid_brush(ColorF::new(r, g, b, alpha))?;
++            let edge = session.create_solid_brush(ColorF::new(0.24, 0.16, 0.15, alpha))?;
++            let left = cell.x + 4.0;
++            let top = cell.y + 5.0;
++            let width = (cell.w - 8.0).max(1.0).min((content.plates_right - left).max(1.0));
++            // The reference uses wide, low folder cards; leave the rest of the native cell
++            // empty so its original hit testing, rename editor and drag layout remain intact.
++            let height = (width * 0.70).min(cell.h - 10.0).max(1.0);
++            let tab = Rect::from_xywh(left, top, width * 0.45, 9.0_f32.min(height));
++            let body = Rect::from_xywh(left, top + 7.0_f32.min(height), width, (height - 7.0).max(1.0));
++            session.fill_rounded_rect(&RoundedRect::uniform(tab, 1.0), &fill);
++            session.fill_rounded_rect(&RoundedRect::uniform(body, 1.0), &fill);
++            session.draw_rounded_rect(&RoundedRect::uniform(body, 1.0), &edge, px.hair());
++        }
+         // A cell that fades in shows its state at the same strength: the box of an icon that
+         // arrives selected (a pasted copy) used to wait for the end of the fade-in and then
+         // stood there in one frame.
+@@ -7139,7 +7164,7 @@
+         );
+         let icon_x = cell.x + (cell.w - content.icon_size) / 2.0;
+         let icon_y = cell.y + content.icon_top;
+-        draw_item_icon(
++        if !cell.folder_card { draw_item_icon(
+             session,
+             theme,
+             state,
+@@ -7154,7 +7179,7 @@
+             icon_y,
+             content.icon_size,
+             4.0,
+-        )?;
++        )?; }
+         if content.label_lines == 0 {
+             return Ok(false);
+         }
+@@ -7184,12 +7209,17 @@
+         let alpha = cell.alpha.clamp(0.0, 1.0);
+         let base_lines = content.label_lines as f32;
+         let lines = unfold.map_or(base_lines, |(_, n)| (n as f32).max(base_lines));
+-        let label_rect = Rect::from_xywh(
+-            cell.x + cell.label_inset,
+-            cell.y + content.icon_top + content.icon_size + content.label_gap,
+-            (cell.w - cell.label_inset * 2.0).max(1.0),
+-            content.line_h * lines,
+-        );
++        let label_rect = if cell.folder_card {
++            Rect::from_xywh(cell.x + 9.0, cell.y + 15.0,
++                (cell.w - 18.0).max(1.0), ((cell.w - 8.0) * 0.70 - 16.0).min(cell.h - 22.0).max(1.0))
++        } else {
++            Rect::from_xywh(
++                cell.x + cell.label_inset,
++                cell.y + content.icon_top + content.icon_size + content.label_gap,
++                (cell.w - cell.label_inset * 2.0).max(1.0),
++                content.line_h * lines,
++            )
++        };
+         let text = unfold.map_or(cell.label, |(t, _)| t);
+         let resting = if cell.dimmed { label_dim } else { label };
+         // A fading cell recolours the scratch brush instead of allocating one per frame.
+--- a/crates/app/src/fence_window/render.rs
++++ b/crates/app/src/fence_window/render.rs
+@@ -2848,6 +2848,7 @@
+             .leaving
+             .iter()
+             .map(|l| ItemCell {
++                folder_card: false,
+                 x: l.x,
+                 y: l.y - scroll,
+                 w: l.w,
+@@ -2873,6 +2874,7 @@
+             let item = &self.items[i];
+             let c = grid.cell(i);
+             ItemCell {
++                folder_card: item.is_folder && self.desktop.is_none(),
+                 x,
+                 y,
+                 w: c.w,
+--- a/crates/app/src/fence_window/dnd.rs
++++ b/crates/app/src/fence_window/dnd.rs
+@@ -2320,6 +2320,7 @@
+                     .map(|((i, c), key)| {
+                         let item = &self.items[*i];
+                         ItemCell {
++                            folder_card: item.is_folder && self.desktop.is_none(),
+                             x: c.x - l,
+                             y: c.y - t,
+                             w: c.w,
+--- a/crates/app/build.rs
++++ b/crates/app/build.rs
+@@ -26,6 +26,23 @@
+     println!("cargo:rerun-if-changed={}", ico.display());
+     println!("cargo:rerun-if-env-changed=PECOFENCE_RC");
+ 
++    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
++        && env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu")
++    {
++        let manifest = out_dir.join("pecofence.manifest");
++        std::fs::write(&manifest, APP_MANIFEST).expect("write manifest");
++        let rc_path = out_dir.join("pecofence.rc");
++        let rc = format!("{}\n1 24 \"{}\"\n", rc_source(&ico), manifest.display().to_string().replace('\\', "\\\\"));
++        std::fs::write(&rc_path, rc).expect("write .rc");
++        let object = out_dir.join("pecofence-res.o");
++        let status = Command::new("windres.exe").arg("-i").arg(&rc_path)
++            .arg("-o").arg(&object).arg("-O").arg("coff").status();
++        match status {
++            Ok(s) if s.success() => println!("cargo:rustc-link-arg-bins={}", object.display()),
++            other => panic!("windres failed: {other:?}"),
++        }
++        return;
++    }
+     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows")
+         || env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc")
+     {

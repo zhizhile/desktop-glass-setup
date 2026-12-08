@@ -1,0 +1,31 @@
+{
+  "base": "fluent",
+  "accent": "#DE5656",
+  "cornerRadius": 18,
+  "shadowOpacity": 0.18,
+  "shadowBlur": 8,
+  "labelFont": "Microsoft YaHei UI",
+  "labelFontWeight": 600,
+  "titleFont": "Microsoft YaHei UI",
+  "titleFontWeight": 700,
+  "light": {
+    "tint": "#FFE8ADDD",
+    "luminosity": 0.4,
+    "glassLayerFill": "#FFF4CFCC",
+    "textPrimary": "#4A2926",
+    "titleColor": "#763936",
+    "textSecondary": "#76514A",
+    "stroke": "#A5524844",
+    "tabActiveFill": "#FFDB8FFF"
+  },
+  "dark": {
+    "tint": "#FFE8ADDD",
+    "luminosity": 0.4,
+    "glassLayerFill": "#FFF4CFCC",
+    "textPrimary": "#4A2926",
+    "titleColor": "#763936",
+    "textSecondary": "#76514A",
+    "stroke": "#A5524844",
+    "tabActiveFill": "#FFDB8FFF"
+  }
+}
