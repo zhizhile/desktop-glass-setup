@@ -1,5 +1,7 @@
 # 安装与配置指南
 
+想复现彩色文件夹、网易云唱片和番茄贴纸，可直接查看[番茄版安装说明](tomato-desktop/INSTALL.md)。
+
 ## 1. 安装
 
 1. 从 [Atrium 最新发布页](https://github.com/wynter-yaxley/atrium-desktop/releases/latest)下载 Windows x64 压缩包，解压后运行 `Atrium.exe`。
